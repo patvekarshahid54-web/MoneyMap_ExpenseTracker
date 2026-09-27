@@ -6,12 +6,46 @@ import { Eye } from 'lucide-react';
 const AuthPage = () => {
   const [isSignUp, setIsSignUp] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
+
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+
   const navigate = useNavigate();
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async(e) => {
     e.preventDefault();
-    // Proceed to app (mock authentication)
-    navigate('/dashboard');
+    
+    const endpoint = isSignUp
+     ? 'http://localhost:5000/api/auth/signup'
+     : 'http://localhost:5000/api/auth/login';
+
+    const data = isSignUp
+      ? {name, email, password}
+      : {email, password};
+
+      try {
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(data),
+        });
+
+        const result = await response.json();
+        if(!response.ok) {
+          alert(result.message);
+          return;
+        }
+
+        alert(result.message);
+        navigate('./dashboard');
+
+      } catch (error) {
+        console.error('Connectio error', error);
+        alert('Cannot connect to backend');
+      }
   };
 
   return (
@@ -49,19 +83,28 @@ const AuthPage = () => {
             {isSignUp && (
               <div className="form-group">
                 <label>Full name</label>
-                <input type="text" placeholder="Rahul Sharma" required />
+                <input type="text" placeholder="Rahul Sharma"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required />
               </div>
             )}
             
             <div className="form-group">
               <label>Email</label>
-              <input type="email" placeholder="rahul@email.com" required />
+              <input type="email" placeholder="rahul@email.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required />
             </div>
             
             <div className="form-group">
               <label>Password</label>
               <div className="password-input">
-                <input type={showPassword ? "text" : "password"} placeholder="Min. 8 characters" required />
+                <input type={showPassword ? "text" : "password"} placeholder="Min. 8 characters" 
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required />
                 <button type="button" className="icon-btn" onClick={() => setShowPassword(!showPassword)}><Eye size={18} /></button>
               </div>
             </div>
