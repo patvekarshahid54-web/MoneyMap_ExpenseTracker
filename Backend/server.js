@@ -4,7 +4,7 @@ const cors = require("cors");
 
 const db = require("./config/db");
 const authRoutes = require("./routes/authRoutes");
-const transactionRoutes = require("../Transactions/TransactionRoute");
+const transactionRoutes = require("./Transactions/TransactionRoute");
 const app = express();
 
 app.use(cors());

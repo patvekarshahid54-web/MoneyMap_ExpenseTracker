@@ -1,4 +1,4 @@
-const db = required("../config/db");
+const db = require("../config/db");
 
 const addTransaction = (req, res)=>{
     //Extract trasaction details from frontend
@@ -20,7 +20,7 @@ const addTransaction = (req, res)=>{
         });
     }
 
-    if (type != "income" || type != "expense") 
+    if (type != "income" && type != "expense") 
     {
         return res.status(400).json({
             message: "Type must be Income or Expense"
@@ -49,5 +49,32 @@ const addTransaction = (req, res)=>{
     });
 };
 
+
+const getTransaction = (req, res)=>{
+    const {user_id} = req.query;
+
+    if(!user_id)
+    {
+        return res.status(400).json({
+            message: "User id is required"
+        });
+    }
+
+    const display = `SELECT * FROM transactions WHERE user_id = ? ORDER BY transaction_date DESC`;
+
+    db.query(display, [user_id], (err, result)=>{
+        if(err)
+        {
+            console.error(err);
+            return res.status(500).json({
+                message: "Transaction Failed"
+            });
+        }
+
+        res.status(200).json(result);
+    });
+}
+
+
 //export the function so transactionRoute.js can use it
-module.exports = {addTransaction};
+module.exports = {addTransaction, getTransaction};
