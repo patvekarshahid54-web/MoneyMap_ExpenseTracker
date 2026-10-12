@@ -49,7 +49,7 @@ const addTransaction = (req, res)=>{
     });
 };
 
-
+//display data
 const getTransaction = (req, res)=>{
     const {user_id} = req.query;
 
@@ -75,6 +75,49 @@ const getTransaction = (req, res)=>{
     });
 }
 
+//edit data
+const updateTransaction = (req, res)=>{
+    //get transaction id through url
+    const {id} = req.params;
+
+    //req data from frontend
+    const{
+        user_id,
+        title,
+        amount,
+        type, 
+        category,
+        description,
+        transaction_date
+    } = req.body;
+
+    //check if all field is filled
+    if(!user_id || !title || !amount || !type || !category || !transaction_date)
+    {
+        return res.status(400).json({
+            message: "please fill all required fields"
+        });
+    }
+
+    const update = `UPDATE transactions SET title=?, amount=?, type=?, category=?, transaction_date=? WHERE id=? AND user_id=?`;
+
+    const values =[user_id, title, amount, type, category, description, transaction_date];
+
+    db.query(update, values, (err, result)=>{
+        if(err)
+        {
+            console.error(err);
+            return res.status(404).json({
+                message:"Update failed"
+            });
+        }
+
+        res.status(200).json({
+            message:"Updated Successfully",
+
+        });
+    });
+}
 
 //export the function so transactionRoute.js can use it
-module.exports = {addTransaction, getTransaction};
+module.exports = {addTransaction, getTransaction, updateTransaction};

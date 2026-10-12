@@ -4,9 +4,15 @@ const express = require("express");
 const router = express.Router();
 
 //import TransactionController
-const {addTransaction, getTransaction} = require("./TransactionController");
+const {addTransaction, getTransaction, updateTransaction} = require("./TransactionController");
 
-router.get("/", getTransaction)
+//display transaction
+router.get("/", getTransaction);
+
+//insert transaction
 router.post("/", addTransaction);
+
+//update transaction
+router.put("/", updateTransaction);
 
 module.exports = router;
