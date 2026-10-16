@@ -1,140 +1,159 @@
-/**
- * Transaction Service
- * 
- * Manages CRUD operations for transactions.
- * Currently uses an in-memory list seeded from src/data/mockTransactions.js.
- * 
- * TO BE CONFIRMED BY BACKEND DEVELOPER:
- * - GET    /api/transactions
- * - POST   /api/transactions
- * - PUT    /api/transactions/:id
- * - DELETE /api/transactions/:id
- */
-
-import { mockTransactions } from '../data/mockTransactions';
+import { API_BASE_URL } from './apiConfig';
 import { getCategoryIconConfig } from '../utils/categoryIcons';
 import { formatDisplayDate } from '../utils/formatDate';
 
-// In-memory transactions cache for session mutations (add, update, delete)
-let inMemoryTransactions = [...mockTransactions];
+// Get the logged-in user's database ID.
+const getUserId = () => {
+  const user = JSON.parse(localStorage.getItem('moneymap_user') || 'null');
+  return user?.id;
+};
 
-/**
- * Normalizes a transaction record to ensure compatibility with existing UI components.
- * Maps title/name, description/desc, paymentMethod/method, and attaches category icons.
- * 
- * @param {object} tx - Raw transaction object
- * @returns {object} Normalized transaction
- */
+// Send a request to the transaction API.
+const request = async (endpoint, options = {}) => {
+  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+    headers: { 'Content-Type': 'application/json' },
+    ...options,
+  });
+
+  const result = await response.json();
+
+  if (!response.ok) {
+    throw new Error(result.message || 'Transaction request failed');
+  }
+
+  return result;
+};
+
+// Convert a database transaction into the format used by the UI.
 export const normalizeTransaction = (tx) => {
-  const title = tx.title || tx.name || 'Untitled';
-  const description = tx.description || tx.desc || '';
   const category = tx.category || 'Other';
   const type = tx.type || 'expense';
-  const amount = Number(tx.amount) || 0;
-  const paymentMethod = tx.paymentMethod || tx.method || '';
-  const date = tx.date || new Date().toISOString().split('T')[0];
+  const title = tx.title || 'Untitled';
+  const description = tx.description || '';
+  const rawDate = tx.transaction_date || tx.date || new Date().toISOString().slice(0, 10);
   const { Icon, iconClass } = getCategoryIconConfig(category, type);
 
   return {
     ...tx,
-    id: tx.id,
+    id: tx.id ?? tx.transactionId,
     title,
-    name: title, // Backward compatibility with existing JSX
+    name: title,
     description,
-    desc: description, // Backward compatibility with existing JSX
+    desc: description,
     category,
     type,
-    amount,
-    paymentMethod,
-    method: paymentMethod, // Backward compatibility with existing JSX
-    date: formatDisplayDate(date),
-    rawDate: date,
+    amount: Number(tx.amount) || 0,
+    date: formatDisplayDate(rawDate),
+    rawDate,
     Icon,
     iconClass,
+    paymentMethod: '',
+    method: '',
   };
 };
 
-/**
- * Retrieves all transactions, optionally filtered by criteria.
- * 
- * @param {object} [filters] - Filter options { type, category }
- * @returns {Promise<Array>} Array of normalized transactions
- */
+// Fetch transactions belonging to the logged-in user.
 export const getTransactions = async (filters = {}) => {
-  let list = inMemoryTransactions;
+  const userId = getUserId();
+
+  if (!userId) {
+    throw new Error('Please sign in again to load transactions.');
+  }
+
+  const transactions = await request(
+    `/api/transactions?user_id=${encodeURIComponent(userId)}`
+  );
+
+  let list = Array.isArray(transactions) ? transactions : [];
 
   if (filters.type && filters.type !== 'all') {
-    list = list.filter((t) => t.type === filters.type);
+    list = list.filter((tx) => tx.type === filters.type);
   }
+
   if (filters.category && filters.category !== 'All Categories') {
-    list = list.filter((t) => t.category === filters.category);
+    list = list.filter((tx) => tx.category === filters.category);
   }
 
-  return Promise.resolve(list.map(normalizeTransaction));
+  return list.map(normalizeTransaction);
 };
 
-/**
- * Retrieves the most recent transactions (used on Dashboard).
- * 
- * @param {number} [limit=7] 
- * @returns {Promise<Array>}
- */
+// Fetch recent transactions.
 export const getRecentTransactions = async (limit = 7) => {
-  const all = await getTransactions();
-  return all.slice(0, limit);
+  const transactions = await getTransactions();
+  return transactions.slice(0, limit);
 };
 
-/**
- * Creates a new transaction.
- * 
- * @param {object} data - Transaction input
- * @returns {Promise<object>} Created normalized transaction
- */
+// Save a new transaction in the database.
 export const createTransaction = async (data) => {
-  const newTx = {
-    id: `txn-${Date.now()}`,
-    title: data.title || data.note || 'New Transaction',
-    description: data.description || data.note || '',
-    type: data.type || 'expense',
-    amount: Number(data.amount) || 0,
-    category: data.category || 'Food & Dining',
-    date: data.date || new Date().toISOString().split('T')[0],
-    paymentMethod: data.paymentMethod || data.method || 'UPI',
-  };
+  const userId = getUserId();
 
-  inMemoryTransactions = [newTx, ...inMemoryTransactions];
-  return Promise.resolve(normalizeTransaction(newTx));
-};
+  if (!userId) {
+    throw new Error('Please sign in again before adding a transaction.');
+  }
 
-/**
- * Updates an existing transaction.
- * 
- * @param {string|number} id 
- * @param {object} data - Updated fields
- * @returns {Promise<object|null>}
- */
-export const updateTransaction = async (id, data) => {
-  const index = inMemoryTransactions.findIndex((t) => String(t.id) === String(id));
-  if (index === -1) return Promise.resolve(null);
+  const transactionDate =
+    data.date && /^\d{4}-\d{2}-\d{2}$/.test(data.date)
+      ? data.date
+      : new Date().toISOString().slice(0, 10);
 
-  const updated = {
-    ...inMemoryTransactions[index],
+  const result = await request('/api/transactions', {
+    method: 'POST',
+    body: JSON.stringify({
+      user_id: userId,
+      title: data.title || data.note || 'New Transaction',
+      amount: Number(data.amount),
+      type: data.type || 'expense',
+      category: data.category || 'Other',
+      description: data.description || data.note || '',
+      transaction_date: transactionDate,
+    }),
+  });
+
+  return normalizeTransaction({
+    id: result.transactionId,
     ...data,
-  };
-  inMemoryTransactions[index] = updated;
-  return Promise.resolve(normalizeTransaction(updated));
+    title: data.title || data.note || 'New Transaction',
+    amount: Number(data.amount),
+    type: data.type || 'expense',
+    category: data.category || 'Other',
+    description: data.description || data.note || '',
+    transaction_date: transactionDate,
+  });
 };
 
-/**
- * Deletes a transaction by id.
- * 
- * @param {string|number} id 
- * @returns {Promise<boolean>}
- */
-export const deleteTransaction = async (id) => {
-  const initialLength = inMemoryTransactions.length;
-  inMemoryTransactions = inMemoryTransactions.filter((t) => String(t.id) !== String(id));
-  return Promise.resolve(inMemoryTransactions.length < initialLength);
+// Update an existing transaction.
+export const updateTransaction = async (id, data) => {
+  const userId = getUserId();
+
+  if (!userId) {
+    throw new Error('Please sign in again before updating a transaction.');
+  }
+
+  const transactionDate =
+    data.rawDate ||
+    (data.date && /^\d{4}-\d{2}-\d{2}$/.test(data.date)
+      ? data.date
+      : new Date().toISOString().slice(0, 10));
+
+  const result = await request(`/api/transactions/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify({
+      user_id: userId,
+      title: data.title || data.note,
+      amount: Number(data.amount),
+      type: data.type || 'expense',
+      category: data.category || 'Other',
+      description: data.description || data.note || '',
+      transaction_date: transactionDate,
+    }),
+  });
+
+  return result;
+};
+
+// Delete transactions when a delete endpoint is implemented in the backend.
+export const deleteTransaction = async () => {
+  throw new Error('Delete transaction is not implemented in the backend yet.');
 };
 
 export default {
