@@ -101,7 +101,7 @@ const Expenses = () => {
         //setformdata display the data on form
         setFormData({
             amount: String(tx.amount),
-            categor: tx.category,
+            category: tx.category,
             date: tx.rawDate?.slice(0, 10) || '',
             note: tx.title || '',
             method: tx.paymentMethod || 'UPI'
@@ -125,8 +125,12 @@ const Expenses = () => {
             const payload = {
                 title: formData.note.trim(),
                 description: formData.note.trim(),
-                category: formData.category(),
-                type: activeTab === 'expense' ? 'expense' : 'income',
+                category: formData.category,
+                type: editingTransaction
+                    ? editingTransaction.type
+                    : activeTab === 'expenses'
+                        ? 'expense'
+                        : 'income',
                 amount: Number(formData.amount),
                 date: formData.date || new Date().toISOString().slice(0, 10)
             };

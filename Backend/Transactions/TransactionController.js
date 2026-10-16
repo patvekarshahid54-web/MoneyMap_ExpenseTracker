@@ -99,7 +99,7 @@ const updateTransaction = (req, res)=>{
         });
     }
 
-    const update = `UPDATE transactions SET title=?, amount=?, type=?, category=?, transaction_date=? WHERE id=? AND user_id=?`;
+    const update = `UPDATE transactions SET title=?, amount=?, type=?, category=?, description=?,transaction_date=? WHERE id=? AND user_id=?`;
 
     const values =[title, amount, type, category, description || "", transaction_date, id, user_id];
 
