@@ -1,426 +1,356 @@
 import React, { useState, useEffect } from 'react';
+import { NavLink, useNavigate } from 'react-router-dom';
 import {
-    Search,
-    Bell,
-    Plus,
-    ArrowUpRight,
-    ArrowDownRight,
-    Target,
-    Wallet,
-    Coffee,
-    ShoppingBag,
-    Car,
-    Home,
-    MonitorPlay,
-    Pill,
-    CreditCard
+  Search,
+  Bell,
+  Plus,
+  ArrowUpRight,
+  ArrowDownRight,
+  Target,
+  Wallet,
+  ChevronRight,
+  TrendingUp,
+  AlertTriangle
 } from 'lucide-react';
 import {
-    LineChart,
-    Line,
-    XAxis,
-    YAxis,
-    CartesianGrid,
-    Tooltip,
-    ResponsiveContainer,
-    PieChart,
-    Pie,
-    Cell
+  LineChart,
+  Line,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  PieChart,
+  Pie,
+  Cell
 } from 'recharts';
 import Sidebar from '../components/Sidebar';
+import { getDashboardSummary } from '../services/dashboardService';
+import { getRecentTransactions } from '../services/transactionService';
+import { mockUser } from '../data/mockUser';
+import { mockDashboardData } from '../data/mockDashboardData';
+import { formatCurrency } from '../utils/formatCurrency';
+import { getTimeGreeting, getFullFormattedDate } from '../utils/formatDate';
 import './Dashboard.css';
 
-// Mock Data
-const lineChartData = [
-    { name: 'Apr', income: 40000, expense: 24000 },
-    { name: 'May', income: 30000, expense: 13980 },
-    { name: 'Jun', income: 40000, expense: 38000 },
-    { name: 'Jul', income: 27800, expense: 39080 },
-    { name: 'Aug', income: 58900, expense: 48000 },
-    { name: 'Sep', income: 68000, expense: 38000 },
-];
-
-const pieData = [
-    { name: 'Food & Dining', value: 6200, color: '#F59E0B' },
-    { name: 'Transport', value: 3150, color: '#3B82F6' },
-    { name: 'Shopping', value: 5400, color: '#EF4444' },
-    { name: 'Housing', value: 14500, color: '#6B46FF' },
-    { name: 'Entertainment', value: 1800, color: '#EC4899' },
-];
-
-
-
-const budgetData = [
-    { category: 'Food & Dining', spent: 6200, total: 8000, color: '#F59E0B', icon: '🍔' },
-    { category: 'Transport', spent: 3150, total: 4000, color: '#3B82F6', icon: '🚕' },
-    { category: 'Shopping', spent: 5400, total: 5000, color: '#EF4444', icon: '🛍️', warning: true },
-    { category: 'Housing', spent: 14500, total: 15000, color: '#6B46FF', icon: '🏠' },
-    { category: 'Entertainment', spent: 1800, total: 3000, color: '#EC4899', icon: '🎬' },
-];
-
-const pendingSplits = [
-    { id: 1, name: 'Rahul Sharma', desc: 'Dinner with Friends', date: 'Sep 20', amount: 300, avatar: 'R', color: '#F59E0B' },
-    { id: 2, name: 'Rohit Singh', desc: 'Dinner with Friends', date: 'Sep 20', amount: 300, avatar: 'R', color: '#6B46FF' },
-    { id: 3, name: 'Priya Gupta', desc: 'Goa Trip', date: 'Sep 10', amount: 2000, avatar: 'P', color: '#EC4899' },
-];
+const LineTooltip = ({ active, payload, label }) => {
+  if (!active || !payload || !payload.length) return null;
+  return (
+    <div className="chart-tooltip">
+      <p className="tooltip-label">{label}</p>
+      {payload.map((p, i) => (
+        <p key={i} style={{ color: p.color }} className="tooltip-value">
+          {p.name === 'income' ? 'Income' : 'Expenses'}: {formatCurrency(p.value)}
+        </p>
+      ))}
+    </div>
+  );
+};
 
 const Dashboard = () => {
+  const navigate = useNavigate();
+  const [dashboardData, setDashboardData] = useState(mockDashboardData);
+  const [transactions, setTransactions] = useState([]);
 
-    // Controls whether the Add Expense form is visible
-    const [showAddExpense, setShowAddExpense] = useState(false);
-
-    // Stores transactions received from the backend
-    const [recentTransactions, setRecentTransactions] = useState([]);
-
-    // Runs when the Dashboard component loads
-    useEffect(() => {
-
-        // Fetches transactions belonging to the logged-in user
-        const fetchTransactions = async () => {
-            try {
-
-                // Get the logged-in user's details from localStorage
-                const user = JSON.parse(localStorage.getItem('user'));
-
-                // Stop if the user is not logged in or their ID is missing
-                if (!user?.id) {
-                    console.error('User ID not found. Please sign in again.');
-                    return;
-                }
-
-                // Send a GET request to the backend API
-                // The user ID helps fetch only this user's transactions
-                const response = await fetch(
-                    `http://localhost:5000/api/transactions?user_id=${user.id}`
-                );
-
-                // Stop if the backend returns an error
-                if (!response.ok) {
-                    throw new Error('Failed to fetch transactions');
-                }
-
-                // Convert the API response into a JavaScript array
-                const data = await response.json();
-
-                // Convert database fields into the format used by the UI
-                const formattedTransactions = data.map((tx) => ({
-
-                    // Keep the original database fields, including id and category
-                    ...tx,
-
-                    // The database uses "title", but the UI displays "name"
-                    name: tx.title,
-
-                    // Convert amount from a string to a number
-                    amount: Number(tx.amount),
-
-                    // Convert the transaction date into a readable format
-                    date: new Date(tx.transaction_date).toLocaleDateString(
-                        'en-IN',
-                        {
-                            day: '2-digit',
-                            month: 'short'
-                        }
-                    ),
-
-                    // Payment method is not stored in our current database table
-                    method: '',
-
-                    // Select an icon based on the transaction type or category
-                    icon:
-                        tx.type === 'income' ? (
-
-                            // Show a wallet icon for income
-                            <Wallet size={20} className="tx-icon-income" />
-
-                        ) : tx.category?.toLowerCase().includes('food') ? (
-
-                            // Show a coffee icon for food expenses
-                            <Coffee size={20} className="tx-icon-food" />
-
-                        ) : tx.category?.toLowerCase().includes('transport') ? (
-
-                            // Show a car icon for transport expenses
-                            <Car size={20} className="tx-icon-transport" />
-
-                        ) : (
-
-                            // Use a default icon for other expenses
-                            <CreditCard size={20} className="tx-icon-shopping" />
-                        ),
-                }));
-
-                // Save the formatted transactions in React state
-                setRecentTransactions(formattedTransactions);
-
-            } catch (error) {
-
-                // Display API or network errors in the browser console
-                console.error('Transaction fetch error:', error);
-            }
-        };
-
-        // Start fetching transactions
-        fetchTransactions();
-
-    }, []); // Empty array means this effect runs when the component mounts
-
+  useEffect(() => {
+    let isMounted = true;
     
+    // Fetch dashboard overview metrics from service layer
+    getDashboardSummary().then((data) => {
+      if (isMounted && data) {
+        setDashboardData(data);
+      }
+    });
 
-    return (
-        <div className="dashboard-layout">
-            <Sidebar />
+    // Fetch recent transactions from shared transaction service
+    getRecentTransactions(7).then((txs) => {
+      if (isMounted && txs) {
+        setTransactions(txs);
+      }
+    });
 
-            <main className="dashboard-main">
-                {/* Header */}
-                <header className="dashboard-header">
-                    <div className="header-greeting">
-                        <h1>Good morning, Rahul 👋</h1>
-                        <p>Sunday, 27 September 2026</p>
-                    </div>
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
-                    <div className="header-actions">
-                        <div className="search-bar">
-                            <Search size={18} className="search-icon" />
-                            <input type="text" placeholder="Search transactions..." />
-                        </div>
+  const { summary, lineChartData, budgetOverview, pendingSplits } = dashboardData;
+  const pieData = dashboardData.pieData || dashboardData.categorySpending || [];
 
-                        <button className="notification-btn">
-                            <Bell size={20} />
-                            <span className="badge"></span>
-                        </button>
+  const pct = Math.round((budgetOverview.totalSpent / budgetOverview.totalBudget) * 100);
+  const remaining = budgetOverview.totalBudget - budgetOverview.totalSpent;
 
-                        <button
-                            className="btn btn-primary add-btn"
-                            onClick={() => setShowAddExpense(!showAddExpense)}
-                        >
-                            <Plus size={18} />
-                            Add Expense
-                        </button>
-                    </div>
-                </header>
+  return (
+    <div className="dashboard-layout">
+      <Sidebar user={mockUser} />
 
-                <div className="dashboard-content">
-                    {/* Summary Cards */}
-                    <div className="summary-cards">
-                        <div className="card summary-card">
-                            <div className="summary-icon balance-icon"><Wallet size={20} /></div>
-                            <p className="summary-title">Total Balance</p>
-                            <h2 className="summary-amount">₹42,500</h2>
-                            <p className="summary-meta"><span className="text-success"><ArrowUpRight size={14} /> +2.4%</span> vs last month</p>
-                        </div>
-                        <div className="card summary-card">
-                            <div className="summary-icon income-icon"><ArrowUpRight size={20} /></div>
-                            <p className="summary-title">Monthly Income</p>
-                            <h2 className="summary-amount">₹68,000</h2>
-                            <p className="summary-meta">Current month</p>
-                        </div>
-                        <div className="card summary-card">
-                            <div className="summary-icon expense-icon"><ArrowDownRight size={20} /></div>
-                            <p className="summary-title">Monthly Expenses</p>
-                            <h2 className="summary-amount">₹32,600</h2>
-                            <p className="summary-meta"><span className="text-danger"><ArrowUpRight size={14} /> +4.1%</span> vs last month</p>
-                        </div>
-                        <div className="card summary-card">
-                            <div className="summary-icon savings-icon"><Target size={20} /></div>
-                            <p className="summary-title">Savings This Month</p>
-                            <h2 className="summary-amount">₹35,400</h2>
-                            <p className="summary-meta">9 days left</p>
-                        </div>
-                    </div>
+      <main className="dashboard-main">
+        {/* Header */}
+        <header className="dashboard-header">
+          <div className="header-greeting">
+            <h1>{getTimeGreeting()}, {mockUser.name} 👋</h1>
+            <p>{getFullFormattedDate()}</p>
+          </div>
+          <div className="header-actions">
+            <div className="search-bar">
+              <Search size={16} className="search-icon" />
+              <input type="text" placeholder="Search transactions…" />
+            </div>
+            <button className="notification-btn" aria-label="Notifications">
+              <Bell size={18} />
+              <span className="badge" />
+            </button>
+            <button className="btn btn-primary add-btn" onClick={() => navigate('/expenses')}>
+              <Plus size={16} />
+              Add Expense
+            </button>
+          </div>
+        </header>
 
-                    {/* Monthly Spending - Full Width */}
-                    <div className="card monthly-spending-card" style={{ width: '100%', boxSizing: 'border-box' }}>
-                        <h3 className="card-title" style={{ fontSize: '14px', color: 'var(--text-muted)', marginBottom: '12px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Monthly Spending</h3>
-                        <div className="budget-summary" style={{ marginBottom: 0, alignItems: 'flex-end' }}>
-                            <div style={{ flex: 1 }}>
-                                <h2 className="stat-amount" style={{ color: 'var(--text-dark)', fontSize: '32px', marginBottom: '8px' }}>₹32,600</h2>
-                                <p className="stat-meta">
-                                    <span style={{ fontWeight: 600, color: 'var(--text-dark)' }}>81.5%</span> of budget used
-                                    <span style={{ marginLeft: '12px' }}>9 days left</span>
-                                </p>
-                            </div>
-                            <div style={{ textAlign: 'right' }}>
-                                <p className="stat-label" style={{ marginBottom: '4px' }}>Current budget</p>
-                                <h2 className="stat-amount" style={{ fontSize: '20px', color: 'var(--text-muted)' }}>₹40,000</h2>
-                            </div>
-                        </div>
-                        <div className="progress-bar-bg" style={{ height: '8px', marginTop: '16px', backgroundColor: '#E5E7EB' }}>
-                            <div className="progress-bar-fill" style={{ width: '81.5%', backgroundColor: 'var(--primary)', height: '100%', borderRadius: '4px' }}></div>
-                        </div>
-                    </div>
+        <div className="dashboard-content">
 
-                    <div className="dashboard-grid">
-                        {/* Left Column */}
-                        <div className="grid-left">
-                            {/* Chart Card */}
-                            <div className="card chart-card">
-                                <h3 className="card-title">Income vs Expenses</h3>
-                                <div className="chart-container">
-                                    <ResponsiveContainer width="100%" height={300}>
-                                        <LineChart data={lineChartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E7EB" />
-                                            <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#6B7280', fontSize: 12 }} />
-                                            <YAxis axisLine={false} tickLine={false} tick={{ fill: '#6B7280', fontSize: 12 }} tickFormatter={(value) => `₹${value / 1000}k`} />
-                                            <Tooltip contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)' }} />
-                                            <Line type="monotone" dataKey="income" stroke="#10B981" strokeWidth={3} dot={{ r: 4 }} activeDot={{ r: 6 }} />
-                                            <Line type="monotone" dataKey="expense" stroke="#6B46FF" strokeWidth={3} dot={{ r: 4 }} activeDot={{ r: 6 }} />
-                                        </LineChart>
-                                    </ResponsiveContainer>
-                                </div>
-                            </div>
+          {/* Summary Cards */}
+          <section className="summary-cards">
+            <div className="card summary-card">
+              <div className="summary-icon balance-icon"><Wallet size={18} /></div>
+              <p className="summary-title">Total Balance</p>
+              <h2 className="summary-amount">{formatCurrency(summary.totalBalance)}</h2>
+              <p className="summary-meta">
+                <span className="badge-up"><ArrowUpRight size={12} /> {summary.balanceChange}</span> {summary.balancePeriod || 'vs last month'}
+              </p>
+            </div>
+            <div className="card summary-card">
+              <div className="summary-icon income-icon"><ArrowUpRight size={18} /></div>
+              <p className="summary-title">Monthly Income</p>
+              <h2 className="summary-amount">{formatCurrency(summary.monthlyIncome)}</h2>
+              <p className="summary-meta">
+                <span className="badge-up"><TrendingUp size={12} /> {summary.incomeChange}</span> {summary.incomePeriod || 'vs last month'}
+              </p>
+            </div>
+            <div className="card summary-card">
+              <div className="summary-icon expense-icon"><ArrowDownRight size={18} /></div>
+              <p className="summary-title">Monthly Expenses</p>
+              <h2 className="summary-amount">{formatCurrency(summary.monthlyExpenses)}</h2>
+              <p className="summary-meta">
+                <span className="badge-down"><ArrowUpRight size={12} /> {summary.expenseChange}</span> {summary.expensePeriod || 'vs last month'}
+              </p>
+            </div>
+            <div className="card summary-card">
+              <div className="summary-icon savings-icon"><Target size={18} /></div>
+              <p className="summary-title">Savings This Month</p>
+              <h2 className="summary-amount">{formatCurrency(summary.savingsThisMonth)}</h2>
+              <p className="summary-meta">
+                <span className="badge-up"><ArrowUpRight size={12} /> {summary.savingsRate}</span> {summary.savingsSubtext || 'of income saved'}
+              </p>
+            </div>
+          </section>
 
+          {/* Monthly Spending — full width */}
+          <div className="card spending-card">
+            <div className="spending-header">
+              <div className="spending-left">
+                <p className="spending-label">MONTHLY SPENDING</p>
+                <h2 className="spending-amount">{formatCurrency(budgetOverview.totalSpent)}</h2>
+                <p className="spending-sub">
+                  <strong>{pct}%</strong> of {formatCurrency(budgetOverview.totalBudget)} budget used · {budgetOverview.daysLeft || 9} days left
+                </p>
+              </div>
+              <div className="spending-right">
+                <p className="spending-label">REMAINING</p>
+                <p className="spending-remaining">{formatCurrency(remaining)}</p>
+                <NavLink to="/budget" className="view-link">
+                  View Budget <ChevronRight size={13} />
+                </NavLink>
+              </div>
+            </div>
+            <div className="spending-bar-bg">
+              <div className="spending-bar-fill" style={{ width: `${pct}%` }} />
+            </div>
+          </div>
 
-                            {/* Recent Transactions */}
-                            <div className="card recent-tx-card">
-                                <div className="card-header">
-                                    <h3 className="card-title">Recent Transactions</h3>
-                                    <a href="#all" className="view-all">View all &gt;</a>
-                                </div>
+          {/* Two-column grid */}
+          <div className="dashboard-grid">
 
-                                <div className="tx-list">
-                                    {recentTransactions.map(tx => (
-                                        <div key={tx.id} className="tx-item">
-                                            <div className="tx-left">
-                                                <div className={`tx-icon-bg`}>
-                                                    {tx.icon}
-                                                </div>
-                                                <div className="tx-details">
-                                                    <h4 className="tx-name">{tx.name}</h4>
-                                                    <p className="tx-category">
-                                                        {tx.category}
-                                                        {tx.method && <span className="tx-method">{tx.method}</span>}
-                                                    </p>
-                                                </div>
-                                            </div>
-                                            <div className="tx-right">
-                                                <p className={`tx-amount ${tx.type === 'income' ? 'text-success' : 'text-danger'}`}>
-                                                    {tx.type === 'income' ? '+' : '-'}₹{tx.amount.toLocaleString()}
-                                                </p>
-                                                <p className="tx-date">{tx.date}</p>
-                                            </div>
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
-                        </div>
+            {/* ── Left Column ── */}
+            <div className="grid-left">
 
-                        {/* Right Column */}
-                        <div className="grid-right">
-                            {/* Top Categories */}
-                            <div className="card categories-card">
-                                <h3 className="card-title">Top Categories</h3>
-                                <div className="pie-container" style={{ height: '200px', display: 'flex', justifyContent: 'center' }}>
-                                    <ResponsiveContainer width="100%" height="100%">
-                                        <PieChart>
-                                            <Pie
-                                                data={pieData}
-                                                innerRadius={60}
-                                                outerRadius={80}
-                                                paddingAngle={5}
-                                                dataKey="value"
-                                                stroke="none"
-                                            >
-                                                {pieData.map((entry, index) => (
-                                                    <Cell key={`cell-${index}`} fill={entry.color} />
-                                                ))}
-                                            </Pie>
-                                            <Tooltip formatter={(value) => `₹${value}`} />
-                                        </PieChart>
-                                    </ResponsiveContainer>
-                                </div>
-                                <div className="category-legend">
-                                    {pieData.map((entry, index) => (
-                                        <div key={index} className="legend-item">
-                                            <div className="legend-color" style={{ backgroundColor: entry.color }}></div>
-                                            <span className="legend-name">{entry.name}</span>
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
-
-                            {/* Budget Tracker */}
-                            <div className="card budget-card">
-                                <div className="card-header">
-                                    <h3 className="card-title">Budget Tracker</h3>
-                                    <button className="btn btn-primary btn-sm">+ New</button>
-                                </div>
-
-                                <div className="budget-summary">
-                                    <div className="budget-stat saved">
-                                        <p className="stat-label">YOU SAVED</p>
-                                        <h2 className="stat-amount">₹2,400</h2>
-                                        <p className="stat-meta"><ArrowUpRight size={14} /> this month</p>
-                                    </div>
-                                    <div className="budget-stat left">
-                                        <p className="stat-label">BUDGET LEFT</p>
-                                        <h2 className="stat-amount text-primary">₹11,400</h2>
-                                        <p className="stat-meta">9 days left</p>
-                                    </div>
-                                </div>
-
-                                <div className="budget-list">
-                                    {budgetData.map((item, index) => (
-                                        <div key={index} className="budget-item">
-                                            <div className="budget-item-header">
-                                                <div className="budget-item-name">
-                                                    <span className="budget-emoji">{item.icon}</span>
-                                                    <span>{item.category}</span>
-                                                </div>
-                                                <div className="budget-item-amounts">
-                                                    <span className={item.warning ? 'text-danger fw-600' : ''}>₹{item.spent.toLocaleString()}</span>
-                                                    <span className="text-muted"> / ₹{item.total.toLocaleString()}</span>
-                                                    {item.warning && <span className="warning-icon text-danger">▲</span>}
-                                                </div>
-                                            </div>
-                                            <div className="progress-bar-bg">
-                                                <div
-                                                    className={`progress-bar-fill ${item.warning ? 'danger' : ''}`}
-                                                    style={{
-                                                        width: `${Math.min((item.spent / item.total) * 100, 100)}%`,
-                                                        backgroundColor: item.color
-                                                    }}
-                                                ></div>
-                                            </div>
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
-
-                            {/* Pending Splits */}
-                            <div className="card splits-card">
-                                <div className="card-header">
-                                    <h3 className="card-title">Pending Splits</h3>
-                                    <a href="#all" className="view-all">View all &gt;</a>
-                                </div>
-
-                                <div className="splits-list">
-                                    {pendingSplits.map(split => (
-                                        <div key={split.id} className="split-item">
-                                            <div className="split-left">
-                                                <div className="split-avatar" style={{ backgroundColor: split.color }}>
-                                                    {split.avatar}
-                                                </div>
-                                                <div className="split-details">
-                                                    <h4 className="split-name">{split.name}</h4>
-                                                    <p className="split-desc">{split.desc} · {split.date}</p>
-                                                </div>
-                                            </div>
-                                            <div className="split-right">
-                                                <span className="split-amount text-primary">₹{split.amount.toLocaleString()}</span>
-                                                <button className="remind-btn">Remind</button>
-                                            </div>
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
-
-                        </div>
-                    </div>
+              {/* Income vs Expenses */}
+              <div className="card chart-card">
+                <div className="card-header">
+                  <h3 className="card-title">Income vs Expenses</h3>
+                  <NavLink to="/analytics" className="view-link">
+                    View Analytics <ChevronRight size={13} />
+                  </NavLink>
                 </div>
-            </main>
-        </div>
-    );
+                <ResponsiveContainer width="100%" height={240}>
+                  <LineChart data={lineChartData} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E7EB" />
+                    <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#6B7280', fontSize: 12 }} />
+                    <YAxis axisLine={false} tickLine={false} tick={{ fill: '#6B7280', fontSize: 12 }} tickFormatter={v => `₹${v / 1000}k`} />
+                    <Tooltip content={<LineTooltip />} />
+                    <Line type="monotone" dataKey="income" name="income" stroke="#10B981" strokeWidth={2.5} dot={{ r: 3 }} activeDot={{ r: 5 }} />
+                    <Line type="monotone" dataKey="expense" name="expense" stroke="#6B46FF" strokeWidth={2.5} dot={{ r: 3 }} activeDot={{ r: 5 }} />
+                  </LineChart>
+                </ResponsiveContainer>
+                <div className="chart-legend">
+                  <span className="legend-dot" style={{ background: '#10B981' }} />Income
+                  <span className="legend-dot legend-dot--right" style={{ background: '#6B46FF' }} />Expenses
+                </div>
+              </div>
+
+              {/* Recent Transactions */}
+              <div className="card tx-card">
+                <div className="card-header">
+                  <h3 className="card-title">Recent Transactions</h3>
+                  <NavLink to="/expenses" className="view-link">
+                    View all <ChevronRight size={13} />
+                  </NavLink>
+                </div>
+                <div className="tx-list">
+                  {transactions.map(tx => (
+                    <div key={tx.id} className="tx-item">
+                      <div className="tx-left">
+                        <div className="tx-icon-bg">
+                          <tx.Icon size={18} className={tx.iconClass} />
+                        </div>
+                        <div className="tx-details">
+                          <h4 className="tx-name">{tx.title || tx.name}</h4>
+                          <p className="tx-category">
+                            {tx.description || tx.desc || tx.category}
+                            {(tx.paymentMethod || tx.method) && <span className="tx-method">{tx.paymentMethod || tx.method}</span>}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="tx-right">
+                        <p className={`tx-amount ${tx.type === 'income' ? 'text-success' : 'text-danger'}`}>
+                          {tx.type === 'income' ? '+' : '−'}{formatCurrency(tx.amount)}
+                        </p>
+                        <p className="tx-date">{tx.date}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+            </div>{/* /grid-left */}
+
+            {/* ── Right Column ── */}
+            <div className="grid-right">
+
+              {/* Top Categories */}
+              <div className="card categories-card">
+                <div className="card-header">
+                  <h3 className="card-title">Top Categories</h3>
+                  <NavLink to="/analytics" className="view-link">
+                    View <ChevronRight size={13} />
+                  </NavLink>
+                </div>
+                <div className="pie-wrapper">
+                  <ResponsiveContainer width="100%" height={170}>
+                    <PieChart>
+                      <Pie data={pieData} innerRadius={50} outerRadius={70} paddingAngle={4} dataKey="value" stroke="none">
+                        {pieData.map((entry, i) => <Cell key={i} fill={entry.color} />)}
+                      </Pie>
+                      <Tooltip formatter={v => formatCurrency(v)} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+                <div className="category-list">
+                  {pieData.map((entry, i) => (
+                    <div key={i} className="category-row">
+                      <div className="category-left">
+                        <span className="category-dot" style={{ background: entry.color }} />
+                        <span className="category-name">{entry.name}</span>
+                      </div>
+                      <span className="category-amount">{formatCurrency(entry.value)}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Budget Summary — compact */}
+              <div className="card budget-summary-card">
+                <div className="card-header">
+                  <h3 className="card-title">Budget Summary</h3>
+                  <NavLink to="/budget" className="view-link">
+                    View Budget <ChevronRight size={13} />
+                  </NavLink>
+                </div>
+                <div className="budget-kpi-row">
+                  <div className="budget-kpi">
+                    <p className="kpi-label">SPENT</p>
+                    <p className="kpi-value text-danger">{formatCurrency(budgetOverview.totalSpent)}</p>
+                  </div>
+                  <div className="budget-kpi">
+                    <p className="kpi-label">BUDGET</p>
+                    <p className="kpi-value">{formatCurrency(budgetOverview.totalBudget)}</p>
+                  </div>
+                  <div className="budget-kpi">
+                    <p className="kpi-label">LEFT</p>
+                    <p className="kpi-value text-primary">{formatCurrency(remaining)}</p>
+                  </div>
+                </div>
+                <div className="spending-bar-bg" style={{ marginBottom: 20 }}>
+                  <div className="spending-bar-fill" style={{ width: `${pct}%` }} />
+                </div>
+                <div className="budget-cat-list">
+                  {budgetOverview.categories.map((cat, i) => {
+                    const catPct = Math.min(Math.round((cat.spent / cat.total) * 100), 100);
+                    return (
+                      <div key={i} className="budget-cat-item">
+                        <div className="budget-cat-header">
+                          <span className="budget-cat-name">
+                            {cat.warning && <AlertTriangle size={11} className="warn-icon" />}
+                            {cat.name}
+                          </span>
+                          <span className={`budget-cat-amounts ${cat.warning ? 'text-danger' : 'text-muted'}`}>
+                            {formatCurrency(cat.spent)} / {formatCurrency(cat.total)}
+                          </span>
+                        </div>
+                        <div className="mini-bar-bg">
+                          <div className="mini-bar-fill" style={{ width: `${catPct}%`, background: cat.color }} />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Pending Splits */}
+              <div className="card splits-card">
+                <div className="card-header">
+                  <h3 className="card-title">Pending Splits</h3>
+                  <NavLink to="/splits" className="view-link">
+                    View all <ChevronRight size={13} />
+                  </NavLink>
+                </div>
+                <div className="splits-list">
+                  {pendingSplits.map(split => (
+                    <div key={split.id} className="split-item">
+                      <div className="split-left">
+                        <div className="split-avatar" style={{ background: split.color }}>
+                          {split.avatar}
+                        </div>
+                        <div className="split-details">
+                          <p className="split-name">{split.name}</p>
+                          <p className="split-desc">{split.desc} · {split.date}</p>
+                        </div>
+                      </div>
+                      <div className="split-right">
+                        <span className="split-amount text-primary">{formatCurrency(split.amount)}</span>
+                        <button className="remind-btn">Remind</button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+            </div>{/* /grid-right */}
+          </div>{/* /dashboard-grid */}
+        </div>{/* /dashboard-content */}
+      </main>
+    </div>
+  );
 };
 
 export default Dashboard;

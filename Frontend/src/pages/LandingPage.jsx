@@ -1,9 +1,43 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { CreditCard, ReceiptText, Target, BarChart3, Users } from 'lucide-react';
 import './LandingPage.css';
-import { LayoutDashboard, Wallet, CreditCard, PieChart, Users, ArrowRight } from 'lucide-react';
 
 const LandingPage = () => {
+  useEffect(() => {
+    if (window.location.hash) {
+      const id = window.location.hash.replace('#', '');
+      const element = document.getElementById(id);
+      if (element) {
+        setTimeout(() => {
+          element.scrollIntoView({ behavior: 'smooth' });
+        }, 100);
+      }
+    }
+
+    const handleHashChange = () => {
+      if (window.location.hash) {
+        const id = window.location.hash.replace('#', '');
+        const element = document.getElementById(id);
+        if (element) {
+          element.scrollIntoView({ behavior: 'smooth' });
+        }
+      }
+    };
+
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, []);
+
+  const scrollToSection = (e, sectionId) => {
+    if (e) e.preventDefault();
+    const section = document.getElementById(sectionId);
+    if (section) {
+      section.scrollIntoView({ behavior: 'smooth' });
+      window.history.pushState(null, '', `#${sectionId}`);
+    }
+  };
+
   return (
     <div className="landing-page">
       <nav className="navbar">
@@ -14,9 +48,9 @@ const LandingPage = () => {
           </div>
           
           <ul className="nav-links">
-            <li><a href="#features">Features</a></li>
-            <li><a href="#how-it-works">How it works</a></li>
-            <li><a href="#about">About</a></li>
+            <li><a href="#features" onClick={(e) => scrollToSection(e, 'features')}>Features</a></li>
+            <li><a href="#how-it-works" onClick={(e) => scrollToSection(e, 'how-it-works')}>How It Works</a></li>
+            <li><a href="#about" onClick={(e) => scrollToSection(e, 'about')}>About</a></li>
           </ul>
           
           <div className="nav-actions">
@@ -142,6 +176,105 @@ const LandingPage = () => {
           </div>
         </div>
       </main>
+
+      {/* Features Section */}
+      <section id="features" className="landing-section">
+        <div className="container">
+          <div className="section-header">
+            <h2 className="section-title">Everything You Need to Manage Your Money</h2>
+            <p className="section-subtitle">
+              Track spending, manage budgets, and understand your financial habits in one place.
+            </p>
+          </div>
+          <div className="features-grid">
+            <div className="feature-card">
+              <div className="feature-icon bg-purple-soft">
+                <ReceiptText size={24} />
+              </div>
+              <h3 className="feature-title">Expense Tracking</h3>
+              <p className="feature-description">
+                Record and organize your daily expenses and income.
+              </p>
+            </div>
+            <div className="feature-card">
+              <div className="feature-icon bg-blue-soft">
+                <Target size={24} />
+              </div>
+              <h3 className="feature-title">Budget Management</h3>
+              <p className="feature-description">
+                Set monthly spending limits and monitor your progress.
+              </p>
+            </div>
+            <div className="feature-card">
+              <div className="feature-icon bg-indigo-soft">
+                <BarChart3 size={24} />
+              </div>
+              <h3 className="feature-title">Spending Analytics</h3>
+              <p className="feature-description">
+                Understand your spending habits through clear charts and summaries.
+              </p>
+            </div>
+            <div className="feature-card">
+              <div className="feature-icon bg-violet-soft">
+                <Users size={24} />
+              </div>
+              <h3 className="feature-title">Split Expenses</h3>
+              <p className="feature-description">
+                Share expenses with friends and keep track of who owes whom.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* How It Works Section */}
+      <section id="how-it-works" className="landing-section">
+        <div className="container">
+          <div className="section-header">
+            <h2 className="section-title">Take Control of Your Money in 3 Simple Steps</h2>
+          </div>
+          <div className="steps-grid">
+            <div className="step-card">
+              <div className="step-badge">01</div>
+              <h3 className="step-title">01 — Track Your Transactions</h3>
+              <p className="step-description">
+                Record your daily expenses and income to understand where your money goes.
+              </p>
+            </div>
+            <div className="step-card">
+              <div className="step-badge">02</div>
+              <h3 className="step-title">02 — Plan Your Budget</h3>
+              <p className="step-description">
+                Set spending limits and monitor how much money you have left.
+              </p>
+            </div>
+            <div className="step-card">
+              <div className="step-badge">03</div>
+              <h3 className="step-title">03 — Understand Your Habits</h3>
+              <p className="step-description">
+                Use spending summaries and analytics to make informed financial decisions.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* About Section */}
+      <section id="about" className="landing-section">
+        <div className="container">
+          <div className="about-card">
+            <h2 className="section-title">Money Management Made Simpler</h2>
+            <div className="about-content">
+              <p>
+                MoneyMap is a personal finance application designed to help people track everyday spending, manage budgets, understand financial habits, and share expenses with friends.
+              </p>
+              <p>
+                Our goal is to make managing money clearer and easier through a simple, practical experience.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
     </div>
   );
 };

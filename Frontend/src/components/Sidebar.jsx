@@ -1,84 +1,163 @@
-import React from 'react';
-import "./Sidebar.css"
-import { NavLink } from 'react-router-dom';
-import { 
-  LayoutDashboard, 
-  ReceiptText, 
-  Wallet, 
-  BarChart3, 
-  Target, 
-  PieChart, 
+import React, { useState, useEffect } from 'react';
+import { NavLink, useNavigate } from 'react-router-dom';
+import {
+  LayoutDashboard,
+  ReceiptText,
+  BarChart3,
+  Target,
   Users,
   Settings,
-  User,
-  LogOut
+  LogOut,
+  AlertTriangle,
+  X
 } from 'lucide-react';
+import { mockUser as defaultUser } from '../data/mockUser';
+import { getStoredUser } from '../services/userService';
+import { logout } from '../services/authService';
 import './Sidebar.css';
 
-const Sidebar = () => {
+const NAV_ITEMS = [
+  { to: '/dashboard', label: 'Dashboard', Icon: LayoutDashboard, colorClass: 'icon-primary' },
+  { to: '/expenses', label: 'Expenses', Icon: ReceiptText, colorClass: 'icon-success' },
+  { to: '/analytics', label: 'Analytics', Icon: BarChart3, colorClass: 'icon-info' },
+  { to: '/budget', label: 'Budget', Icon: Target, colorClass: 'icon-warning' },
+  { to: '/splits', label: 'Split & Friends', Icon: Users, colorClass: 'icon-purple' },
+];
+
+const BOTTOM_ITEMS = [
+  { to: '/settings', label: 'Settings', Icon: Settings, colorClass: 'icon-muted' },
+];
+
+const Sidebar = ({ user = defaultUser }) => {
+  const navigate = useNavigate();
+  const [currentUser, setCurrentUser] = useState(() => getStoredUser() || user);
+  const [showLogoutModal, setShowLogoutModal] = useState(false);
+
+  // Sync state when profile is updated in Settings
+  useEffect(() => {
+    const handleUserUpdate = (e) => {
+      if (e.detail) {
+        setCurrentUser(e.detail);
+      }
+    };
+    window.addEventListener('moneymap:user_updated', handleUserUpdate);
+    return () => window.removeEventListener('moneymap:user_updated', handleUserUpdate);
+  }, []);
+
+  const handleConfirmLogout = async () => {
+    try {
+      await logout();
+      setShowLogoutModal(false);
+      navigate('/login');
+    } catch (err) {
+      console.error('Logout failed:', err);
+    }
+  };
+
   return (
-    <aside className="sidebar">
-      <div className="sidebar-logo">
-        <div className="logo-icon">M</div>
-        <span className="logo-text">MoneyMap</span>
-      </div>
-
-      <nav className="sidebar-nav">
-        <div className="nav-group">
-          <NavLink to="/dashboard" className={({isActive}) => isActive ? "nav-item active" : "nav-item"}>
-            <LayoutDashboard size={20} className="nav-icon text-primary" />
-            <span>Dashboard</span>
-          </NavLink>
-          <NavLink to="/expenses" className="nav-item">
-            <ReceiptText size={20} className="nav-icon text-success" />
-            <span>Expenses</span>
-          </NavLink>
-          <NavLink to="/income" className="nav-item">
-            <Wallet size={20} className="nav-icon text-warning" />
-            <span>Income</span>
-          </NavLink>
-          <NavLink to="/analytics" className="nav-item">
-            <BarChart3 size={20} className="nav-icon text-info" />
-            <span>Analytics</span>
-          </NavLink>
-          <NavLink to="/budget" className="nav-item">
-            <Target size={20} className="nav-icon text-danger" />
-            <span>Budget</span>
-          </NavLink>
-          <NavLink to="/split" className="nav-item">
-            <PieChart size={20} className="nav-icon text-warning" />
-            <span>Split Expenses</span>
-          </NavLink>
-          <NavLink to="/friends" className="nav-item">
-            <Users size={20} className="nav-icon text-primary" />
-            <span>Friends</span>
-          </NavLink>
+    <>
+      <aside className="sidebar">
+        {/* Logo */}
+        <div className="sidebar-logo">
+          <div className="logo-icon">M</div>
+          <span className="logo-text">MoneyMap</span>
         </div>
 
-        <div className="nav-group bottom-group">
-          <NavLink to="/settings" className="nav-item">
-            <Settings size={20} className="nav-icon text-muted" />
-            <span>Settings</span>
-          </NavLink>
-          <NavLink to="/profile" className="nav-item">
-            <User size={20} className="nav-icon text-muted" />
-            <span>Profile</span>
-          </NavLink>
-          <button className="nav-item logout-btn">
-            <LogOut size={20} className="nav-icon text-danger" />
-            <span className="text-danger">Logout</span>
-          </button>
-        </div>
-      </nav>
+        {/* Main navigation */}
+        <nav className="sidebar-nav" aria-label="Main navigation">
+          <ul className="nav-group">
+            {NAV_ITEMS.map(({ to, label, Icon, colorClass }) => (
+              <li key={to}>
+                <NavLink
+                  to={to}
+                  className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
+                >
+                  <Icon size={18} className={`nav-icon ${colorClass}`} />
+                  <span>{label}</span>
+                </NavLink>
+              </li>
+            ))}
+          </ul>
 
-      <div className="sidebar-user">
-        <div className="user-avatar">RS</div>
-        <div className="user-info">
-          <span className="user-name">Rahul Sharma</span>
-          <span className="user-email">rahul@email.com</span>
+          {/* Bottom navigation */}
+          <ul className="nav-group bottom-group">
+            {BOTTOM_ITEMS.map(({ to, label, Icon, colorClass }) => (
+              <li key={to}>
+                <NavLink
+                  to={to}
+                  className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
+                >
+                  <Icon size={18} className={`nav-icon ${colorClass}`} />
+                  <span>{label}</span>
+                </NavLink>
+              </li>
+            ))}
+            <li>
+              <button
+                className="nav-item logout-btn"
+                aria-label="Logout"
+                onClick={() => setShowLogoutModal(true)}
+              >
+                <LogOut size={18} className="nav-icon icon-danger" />
+                <span className="icon-danger">Logout</span>
+              </button>
+            </li>
+          </ul>
+        </nav>
+
+        {/* User profile */}
+        <div className="sidebar-user">
+          <div className="user-avatar">{currentUser.avatar || 'U'}</div>
+          <div className="user-info">
+            <span className="user-name">{currentUser.fullName || currentUser.name}</span>
+            <span className="user-email">{currentUser.email}</span>
+          </div>
         </div>
-      </div>
-    </aside>
+      </aside>
+
+      {/* Logout Confirmation Modal */}
+      {showLogoutModal && (
+        <div className="sidebar-modal-overlay" onClick={() => setShowLogoutModal(false)}>
+          <div className="sidebar-modal-box" onClick={(e) => e.stopPropagation()}>
+            <div className="sidebar-modal-header">
+              <div className="sidebar-modal-icon-wrap">
+                <AlertTriangle size={22} className="warning-icon" />
+              </div>
+              <button
+                className="sidebar-modal-close"
+                onClick={() => setShowLogoutModal(false)}
+                aria-label="Close dialog"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="sidebar-modal-body">
+              <h3 className="sidebar-modal-title">Log Out Confirmation</h3>
+              <p className="sidebar-modal-desc">
+                Are you sure you want to log out of your MoneyMap session? You will be redirected to the sign-in page.
+              </p>
+            </div>
+            <div className="sidebar-modal-actions">
+              <button
+                type="button"
+                className="btn-cancel"
+                onClick={() => setShowLogoutModal(false)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn-confirm-logout"
+                onClick={handleConfirmLogout}
+              >
+                <LogOut size={16} />
+                <span>Log Out</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 };
 
