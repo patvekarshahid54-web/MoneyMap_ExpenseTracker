@@ -101,17 +101,26 @@ const updateTransaction = (req, res)=>{
 
     const update = `UPDATE transactions SET title=?, amount=?, type=?, category=?, transaction_date=? WHERE id=? AND user_id=?`;
 
-    const values =[user_id, title, amount, type, category, description, transaction_date];
+    const values =[title, amount, type, category, description || "", transaction_date, id, user_id];
 
     db.query(update, values, (err, result)=>{
         if(err)
         {
             console.error(err);
-            return res.status(404).json({
+            return res.status(500).json({
                 message:"Update failed"
             });
         }
 
+        //check whether the transaction exist for this user
+        if(result.affectedRows === 0)
+        {
+            return res.status(404).json({
+                message: "Transaction not found"
+            });
+        }
+
+        //update successfully
         res.status(200).json({
             message:"Updated Successfully",
 

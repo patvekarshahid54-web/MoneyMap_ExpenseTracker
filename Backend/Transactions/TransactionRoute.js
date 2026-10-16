@@ -12,7 +12,7 @@ router.get("/", getTransaction);
 //insert transaction
 router.post("/", addTransaction);
 
-//update transaction
-router.put("/", updateTransaction);
+//update transaction by id
+router.put("/:id", updateTransaction);
 
 module.exports = router;

@@ -6,10 +6,11 @@ import {
     ArrowUpRight,
     ArrowDownRight,
     X,
-    IndianRupee
+    IndianRupee,
+    Pencil
 } from 'lucide-react';
 import Sidebar from '../components/Sidebar';
-import { getTransactions, createTransaction } from '../services/transactionService';
+import { getTransactions, createTransaction, updateTransaction } from '../services/transactionService';
 import { mockUser } from '../data/mockUser';
 import { TRANSACTION_CATEGORIES, PAYMENT_METHODS } from '../data/categories';
 import { formatCurrency } from '../utils/formatCurrency';
@@ -26,6 +27,10 @@ const Expenses = () => {
 
     // Modal State
     const [isModalOpen, setIsModalOpen] = useState(false);
+
+    const [editingTransaction, setEditigTransaction] = useState(null);
+    const [formError, setFormError] = useState('');
+
     const [formData, setFormData] = useState({
         amount: '',
         category: 'Food & Dining',
@@ -73,25 +78,84 @@ const Expenses = () => {
         setFormData(prev => ({ ...prev, [name]: value }));
     };
 
-    const handleAddExpense = async (e) => {
-        e.preventDefault();
-        if (!formData.amount || !formData.note) return;
+    const handleAddClick = () => {
+        setEditigTransaction(null); //ensure that form does not old transaction
+        setFormError(''); //clear any error msg left
 
-        const newTx = await createTransaction({
-            title: formData.note,
-            description: formData.note,
-            note: formData.note,
-            category: formData.category,
-            type: activeTab === 'expenses' ? 'expense' : 'income',
-            amount: parseFloat(formData.amount),
-            date: formData.date || 'Today',
-            paymentMethod: formData.method,
-            method: formData.method,
+        setFormData({
+            amount: '',
+            category: 'Food & Dining',
+            date: new Date().toISOString().slice(0, 10),
+            note: '',
+            method: 'UPI'
+        })
+
+        setIsModalOpen(true);
+    };
+
+    //edit an existing data
+    const handleEditClick = (tx) => {
+        setEditigTransaction(tx);
+        setFormError('');
+
+        //setformdata display the data on form
+        setFormData({
+            amount: String(tx.amount),
+            categor: tx.category,
+            date: tx.rawDate?.slice(0, 10) || '',
+            note: tx.title || '',
+            method: tx.paymentMethod || 'UPI'
         });
 
-        setTransactions(prev => [newTx, ...prev]);
-        setIsModalOpen(false);
-        setFormData({ amount: '', category: 'Food & Dining', date: '', note: '', method: 'UPI' });
+        setIsModalOpen(true);
+    };
+
+    //handle creating and updating of transaction
+    const handleSubmitTransaction = async (e) => {
+        e.preventDefault(); // prevent the browser to refresh when form is submited
+        setFormError('');
+
+        if (!formData.amount || !formData.note.trim()) {
+            setFormError('Please Enter amount and title.');
+            return;
+        }
+
+        try {
+            //Prepare the transaction data int the format expected by the service
+            const payload = {
+                title: formData.note.trim(),
+                description: formData.note.trim(),
+                category: formData.category(),
+                type: activeTab === 'expense' ? 'expense' : 'income',
+                amount: Number(formData.amount),
+                date: formData.date || new Date().toISOString().slice(0, 10)
+            };
+
+            if (editingTransaction) {
+                //send the data to backend with the id of which the data should be update
+                await updateTransaction(editingTransaction.id, payload);
+            }
+            else {
+                await createTransaction(payload);
+            }
+
+            //get transaction 
+            const updateTransactions = await getTransactions();
+            setTransactions(updateTransactions);//set trnsaction
+            setIsModalOpen(false);
+
+            setEditigTransaction(null);
+            setFormData({
+                amount: '',
+                category: 'Food and Dining',
+                date: '',
+                note: '',
+                method: 'UPI'
+            });
+        }
+        catch (err) {
+            setFormError(err.message || 'Failed to save Transaction.')
+        }
     };
 
     return (
@@ -117,7 +181,7 @@ const Expenses = () => {
                         </button>
                         <button
                             className="btn btn-primary add-btn"
-                            onClick={() => setIsModalOpen(true)}
+                            onClick={handleAddClick}
                         >
                             <Plus size={16} />
                             Add Expense
@@ -228,6 +292,17 @@ const Expenses = () => {
                                     <div className={`tx-cell tx-cell-amount ${tx.type === 'expense' ? 'spent' : 'income'}`}>
                                         {tx.type === 'expense' ? '−' : '+'}{formatCurrency(tx.amount)}
                                     </div>
+
+                                    <button
+                                        type="button"
+                                        className="btn btn-outline"
+                                        aria-label={`Edit ${tx.title}`}
+                                        title="Edit transaction"
+                                        onClick={() => handleEditClick(tx)}
+                                        style={{ padding: '8px', minWidth: '36px' }}
+                                    >
+                                        <Pencil size={16} />
+                                    </button>
                                 </div>
                             ))}
 
@@ -246,13 +321,23 @@ const Expenses = () => {
                 <div className="modal-overlay" onClick={() => setIsModalOpen(false)}>
                     <div className="modal-content" onClick={e => e.stopPropagation()}>
                         <div className="modal-header">
-                            <h2>Add {activeTab === 'expenses' ? 'Expense' : 'Income'}</h2>
+                            {/* Show the appropriate heading based on the current operation. */}
+                            <h2>
+                                {editingTransaction ? 'Edit' : 'Add'}{' '}
+                                {activeTab === 'expenses' ? 'Expense' : 'Income'}
+                            </h2>
                             <button className="close-btn" onClick={() => setIsModalOpen(false)}>
                                 <X size={20} />
                             </button>
                         </div>
 
-                        <form onSubmit={handleAddExpense}>
+                        <form onSubmit={handleSubmitTransaction}>
+                            {/* Display an error if saving or updating the transaction fails. */}
+                            {formError && (
+                                <p role="alert" style={{ color: 'red', margin: '0 0 12px' }}>
+                                    {formError}
+                                </p>
+                            )}
                             <div className="modal-body">
                                 <div className="form-group">
                                     <label>Amount (₹)</label>
@@ -298,10 +383,9 @@ const Expenses = () => {
                                     <div className="form-group">
                                         <label>Date</label>
                                         <input
-                                            type="text"
+                                            type="date"
                                             name="date"
                                             className="form-control"
-                                            placeholder="e.g. 1 Oct"
                                             value={formData.date}
                                             onChange={handleInputChange}
                                         />
@@ -332,6 +416,7 @@ const Expenses = () => {
                                     Cancel
                                 </button>
                                 <button type="submit" className="btn btn-primary">
+                                    {editingTransaction ? 'Update' : 'Save'}{' '}
                                     Save {activeTab === 'expenses' ? 'Expense' : 'Income'}
                                 </button>
                             </div>
