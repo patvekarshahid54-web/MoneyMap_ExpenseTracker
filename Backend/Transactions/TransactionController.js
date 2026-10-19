@@ -128,5 +128,31 @@ const updateTransaction = (req, res)=>{
     });
 }
 
+const deleteTransaction = (req, res) =>{
+    const {id} = req.params;
+
+    const del = "DELETE FROM transactions WHERE id=?";
+    db.query(del, [id], (err,result) =>{
+        if(err)
+        {
+            return res.status(500).json({
+                message: "Error to delete a Transaction",
+                error: err
+            });
+        }
+
+        if(result.affectedRows === 0 )
+        {
+            return res.status(404).json({
+                message: "Transaction not found"
+            })
+        }
+
+        return res.status(200).json({
+            message: "Transaction Deleted Successfully"
+        });
+    });
+}
+
 //export the function so transactionRoute.js can use it
-module.exports = {addTransaction, getTransaction, updateTransaction};
+module.exports = {addTransaction, getTransaction, updateTransaction, deleteTransaction};

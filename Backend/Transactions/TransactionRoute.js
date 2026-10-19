@@ -4,7 +4,7 @@ const express = require("express");
 const router = express.Router();
 
 //import TransactionController
-const {addTransaction, getTransaction, updateTransaction} = require("./TransactionController");
+const {addTransaction, getTransaction, updateTransaction, deleteTransaction} = require("./TransactionController");
 
 //display transaction
 router.get("/", getTransaction);
@@ -14,5 +14,8 @@ router.post("/", addTransaction);
 
 //update transaction by id
 router.put("/:id", updateTransaction);
+
+//Delete transaction by id
+router.delete('/:id', deleteTransction);
 
 module.exports = router;

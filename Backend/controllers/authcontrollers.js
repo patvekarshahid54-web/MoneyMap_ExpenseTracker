@@ -12,11 +12,13 @@ const signup = async (req, res) =>{
             });
         }
 
+        //store user in existingUser
         const [existingUser] = await db.promise().query(
             "SELECT * FROM users WHERE email = ?",
             [email]
         );
 
+        //Check if user user exist or not
         if(existingUser.length > 0) {
             return res.status(409).json({
                 message: "Email already resgistered!"
