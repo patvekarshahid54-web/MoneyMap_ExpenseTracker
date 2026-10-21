@@ -130,9 +130,10 @@ const updateTransaction = (req, res)=>{
 
 const deleteTransaction = (req, res) =>{
     const {id} = req.params;
+    const {user_id} = req.body;
 
-    const del = "DELETE FROM transactions WHERE id=?";
-    db.query(del, [id], (err,result) =>{
+    const del = "DELETE FROM transactions WHERE id=? AND user_id=?";
+    db.query(del, [id, user_id], (err,result) =>{
         if(err)
         {
             return res.status(500).json({

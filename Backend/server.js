@@ -24,7 +24,7 @@ app.get("/", (req, res) =>{
 });
 
 //transaction routes
-app.use("/api/Transactions", transactionRoutes);
+app.use("/api/transactions", transactionRoutes);
 
 app.listen(PORT, ()=>{
     console.log(`Server running on http://localhost:${PORT}`);

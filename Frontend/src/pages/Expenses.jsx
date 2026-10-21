@@ -10,7 +10,7 @@ import {
     Pencil
 } from 'lucide-react';
 import Sidebar from '../components/Sidebar';
-import { getTransactions, createTransaction, updateTransaction } from '../services/transactionService';
+import { getTransactions, createTransaction, updateTransaction, deleteTransaction } from '../services/transactionService';
 import { mockUser } from '../data/mockUser';
 import { TRANSACTION_CATEGORIES, PAYMENT_METHODS } from '../data/categories';
 import { formatCurrency } from '../utils/formatCurrency';
@@ -108,6 +108,34 @@ const Expenses = () => {
         });
 
         setIsModalOpen(true);
+    };
+
+    const handleDeleteClick = async (tx) => {
+        //confirm delete window
+
+        console.log("Delete button clicked:", tx);
+
+        const confirmed = window.confirm(
+            `Are you sure you want to delete "${tx.title || tx.name}"?`
+        );
+
+        if (!confirmed) return;
+
+        try {
+            console.log("Deleting transaction ID:", tx.id);
+
+            const result = await deleteTransaction(tx.id);
+            console.log("Delete API response:", result);
+
+            const updatedTransactions = await getTransactions();
+            setTransactions(updatedTransactions);
+
+            console.log("Transactions refreshed");
+        } catch (err) {
+            console.error("Delete failed:", err);
+            alert(err.message || "Failed to delete transaction.");
+        }
+
     };
 
     //handle creating and updating of transaction
@@ -306,6 +334,10 @@ const Expenses = () => {
                                         style={{ padding: '8px', minWidth: '36px' }}
                                     >
                                         <Pencil size={16} />
+                                    </button>
+
+                                    <button type="button" className="btn btn-outline" aria-label={`Delete ${tx.title || tx.name}`} title='Delete transaction' onClick={() => handleDeleteClick(tx)} style={{ padding: '8px', minWidth: '36px', color: 'red' }}>
+                                        <X size={16} />
                                     </button>
                                 </div>
                             ))}

@@ -16,6 +16,6 @@ router.post("/", addTransaction);
 router.put("/:id", updateTransaction);
 
 //Delete transaction by id
-router.delete('/:id', deleteTransction);
+router.delete('/:id', deleteTransaction);
 
 module.exports = router;
