@@ -5,6 +5,7 @@ const cors = require("cors");
 const db = require("./config/db");
 const authRoutes = require("./routes/authRoutes");
 const transactionRoutes = require("./Transactions/TransactionRoute");
+const budgetRoutes = require("./Budget/BudgetRoute");
 const app = express();
 
 app.use(cors());
@@ -25,6 +26,9 @@ app.get("/", (req, res) =>{
 
 //transaction routes
 app.use("/api/transactions", transactionRoutes);
+
+//Budget
+app.use("/api/budget", budgetRoutes);
 
 app.listen(PORT, ()=>{
     console.log(`Server running on http://localhost:${PORT}`);
