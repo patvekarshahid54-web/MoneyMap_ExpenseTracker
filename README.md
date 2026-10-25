@@ -27,7 +27,7 @@ This project is developed as part of our **Database Management System (DBMS)** c
 
 ## 👨‍💻 Contributors
 
-### Shahid Patvekar
+### Shaheed Patvekar
 **Backend Development & Database Integration**
 
 GitHub: [patvekarshahid54-web](https://github.com/patvekarshahid54-web)
@@ -62,4 +62,4 @@ Split Expenses and Advanced Analytics are planned for Version 2.
 
 ---
 
-**Developed by Shahid Patvekar & Sarthak**
+**Developed by Shaheed Patvekar & Sarthak**
