@@ -21,8 +21,10 @@ import {
   setMonthlyBudget,
   addCategoryBudget,
   updateCategoryBudget,
+  deleteCategoryBudget,
   normalizeBudgetData
 } from '../services/budgetService';
+
 import { mockUser } from '../data/mockUser';
 import { AVAILABLE_MONTHS, mockBudgetData } from '../data/mockBudgetData';
 import { TRANSACTION_CATEGORIES } from '../data/categories';
@@ -65,7 +67,6 @@ const Budget = () => {
   const [categoryFormData, setCategoryFormData] = useState({
     name: 'Food & Dining',
     budget: '',
-    spent: '0',
   });
   const [editingCategory, setEditingCategory] = useState(null);
   const [formError, setFormError] = useState('');
@@ -73,11 +74,16 @@ const Budget = () => {
   // Load budget data when month changes
   useEffect(() => {
     let isMounted = true;
-    getBudgetForMonth(selectedMonth).then((data) => {
-      if (isMounted) {
-        setBudget(data);
-      }
-    });
+
+    getBudgetForMonth(selectedMonth)
+      .then((data) => {
+        if (isMounted) setBudget(data);
+      })
+      .catch((err) => {
+        console.error('Budget fetch error:', err);
+        if (isMounted) setBudget(null);
+      });
+
     return () => {
       isMounted = false;
     };
@@ -109,7 +115,6 @@ const Budget = () => {
     setCategoryFormData({
       name: 'Food & Dining',
       budget: '',
-      spent: '0',
     });
     setFormError('');
     setIsAddCategoryOpen(true);
@@ -135,13 +140,18 @@ const Budget = () => {
       return;
     }
 
-    const updated = await addCategoryBudget(selectedMonth, {
-      name: categoryFormData.name,
-      budget: limit,
-      spent: parseFloat(categoryFormData.spent) || 0,
-    });
-    setBudget(updated);
-    setIsAddCategoryOpen(false);
+    try {
+      const updated = await addCategoryBudget(selectedMonth, {
+        name: categoryFormData.name,
+        budget: limit
+      });
+
+      setBudget(updated);
+      setIsAddCategoryOpen(false);
+    } catch (error) {
+      console.error("Add category error:", error);
+      setFormError(error.message);
+    }
   };
 
   // Open "Edit Category" modal
@@ -150,7 +160,6 @@ const Budget = () => {
     setCategoryFormData({
       name: cat.name,
       budget: String(cat.budget),
-      spent: String(cat.spent),
     });
     setFormError('');
     setIsEditCategoryOpen(true);
@@ -167,10 +176,40 @@ const Budget = () => {
       return;
     }
 
-    const updated = await updateCategoryBudget(selectedMonth, editingCategory.id, limit);
-    setBudget(updated);
-    setIsEditCategoryOpen(false);
-    setEditingCategory(null);
+    try {
+      const updated = await updateCategoryBudget(
+        selectedMonth,
+        editingCategory.id,
+        limit
+      );
+
+      setBudget(updated);
+      setIsEditCategoryOpen(false);
+      setEditingCategory(null);
+    } catch (error) {
+      console.error("Update category error:", error);
+      setFormError(error.message);
+    }
+  };
+
+  const handleDeleteCategory = async (categoryId) => {
+    const confirmDelete = window.confirm(
+      'Are you sure you want to delete this category budget?'
+    );
+
+    if (!confirmDelete) return;
+
+    try {
+      await deleteCategoryBudget(categoryId);
+
+      // Reload updated budget from database
+      const updated = await getBudgetForMonth(selectedMonth);
+      setBudget(updated);
+
+    } catch (error) {
+      console.error('Delete category error:', error);
+      alert(error.message);
+    }
   };
 
   return (
@@ -371,6 +410,15 @@ const Budget = () => {
                             <Pencil size={13} />
                             <span>Edit</span>
                           </button>
+
+                          <button
+                            className="btn-edit-category"
+                            onClick={() => handleDeleteCategory(cat.id)}
+                            aria-label={`Delete ${cat.name} budget`}
+                          >
+                            <X size={13} />
+                            <span>Delete</span>
+                          </button>
                         </div>
                       </div>
                     ))}
@@ -529,19 +577,6 @@ const Budget = () => {
                   />
                 </div>
 
-                <div className="form-group">
-                  <label>Initial Spent (₹) (Optional)</label>
-                  <input
-                    type="number"
-                    className="form-control"
-                    placeholder="0"
-                    value={categoryFormData.spent}
-                    onChange={(e) =>
-                      setCategoryFormData((prev) => ({ ...prev, spent: e.target.value }))
-                    }
-                    min="0"
-                  />
-                </div>
               </div>
 
               <div className="modal-footer">

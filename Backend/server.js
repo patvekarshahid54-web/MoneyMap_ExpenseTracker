@@ -28,7 +28,8 @@ app.get("/", (req, res) =>{
 app.use("/api/transactions", transactionRoutes);
 
 //Budget
-app.use("/api/budget", budgetRoutes);
+app.use("/api/budgets", budgetRoutes);
+
 
 app.listen(PORT, ()=>{
     console.log(`Server running on http://localhost:${PORT}`);
