@@ -44,6 +44,7 @@ export const register = async ({ fullName, name, email, password }) => {
 export const logout = async () => {
     localStorage.removeItem('moneymap_auth_token');
     sessionStorage.removeItem('moneymap_auth_token');
+    localStorage.removeItem('moneymap_user');
 
     return true; // Logout operation complete hone ka result
 };

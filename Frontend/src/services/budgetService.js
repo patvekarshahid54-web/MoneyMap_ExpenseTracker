@@ -110,7 +110,16 @@ export const normalizeBudgetData = (budget) => {
  * @param {string} month 
  * @returns {Promise<object|null>}
  */
-export const getBudgetForMonth = async (month = 'October 2026') => {
+
+const getCurrentMonth = ()=>{
+    return new Date().toLocaleDateString('en-US', {
+        month: 'long',
+        year: 'numeric',
+        timeZone: 'Asia/Kolkata'
+    });
+};
+
+export const getBudgetForMonth = async (month = getCurrentMonth) => {
     const user = JSON.parse(localStorage.getItem('moneymap_user'));
 
     if (!user?.id) {

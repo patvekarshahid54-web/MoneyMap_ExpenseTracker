@@ -28,10 +28,13 @@ import Sidebar from '../components/Sidebar';
 import { getDashboardSummary } from '../services/dashboardService';
 import { getRecentTransactions } from '../services/transactionService';
 import { mockUser } from '../data/mockUser';
+import { getStoredUser } from '../services/userService';
 import { mockDashboardData } from '../data/mockDashboardData';
 import { formatCurrency } from '../utils/formatCurrency';
 import { getTimeGreeting, getFullFormattedDate } from '../utils/formatDate';
 import './Dashboard.css';
+import { getTransactions } from '../services/transactionService';
+import { getBudgetForMonth } from '../services/budgetService';
 
 const LineTooltip = ({ active, payload, label }) => {
   if (!active || !payload || !payload.length) return null;
@@ -49,12 +52,13 @@ const LineTooltip = ({ active, payload, label }) => {
 
 const Dashboard = () => {
   const navigate = useNavigate();
+  const currentUser = getStoredUser();
   const [dashboardData, setDashboardData] = useState(mockDashboardData);
   const [transactions, setTransactions] = useState([]);
 
   useEffect(() => {
     let isMounted = true;
-    
+
     // Fetch dashboard overview metrics from service layer
     getDashboardSummary().then((data) => {
       if (isMounted && data) {
@@ -77,18 +81,20 @@ const Dashboard = () => {
   const { summary, lineChartData, budgetOverview, pendingSplits } = dashboardData;
   const pieData = dashboardData.pieData || dashboardData.categorySpending || [];
 
-  const pct = Math.round((budgetOverview.totalSpent / budgetOverview.totalBudget) * 100);
+  const pct = budgetOverview.totalBudget > 0
+    ? Math.min(Math.round((budgetOverview.totalSpent / budgetOverview.totalBudget) * 100), 100)
+    : 0;
   const remaining = budgetOverview.totalBudget - budgetOverview.totalSpent;
 
   return (
     <div className="dashboard-layout">
-      <Sidebar user={mockUser} />
+      <Sidebar />
 
       <main className="dashboard-main">
         {/* Header */}
         <header className="dashboard-header">
           <div className="header-greeting">
-            <h1>{getTimeGreeting()}, {mockUser.name} 👋</h1>
+            <h1>{getTimeGreeting()}, {currentUser.name} 👋</h1>
             <p>{getFullFormattedDate()}</p>
           </div>
           <div className="header-actions">

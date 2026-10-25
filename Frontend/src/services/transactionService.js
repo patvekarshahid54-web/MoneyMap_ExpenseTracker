@@ -80,7 +80,7 @@ export const getTransactions = async (filters = {}) => {
 // Fetch recent transactions.
 export const getRecentTransactions = async (limit = 7) => {
     const transactions = await getTransactions();
-    return transactions.slice(0, limit);
+    return transactions.sort((a,b) => new Date(b.rawDate) - new Date(a.rawDate)).slice(0, limit);
 };
 
 // Save a new transaction in the database.

@@ -29,14 +29,15 @@ export const DEFAULT_PREFERENCES = {
  */
 export const getStoredUser = () => {
   try {
-    const raw = localStorage.getItem(USER_STORAGE_KEY);
+    const raw = localStorage.getItem('moneymap_user');
+    
     if (raw) {
       return JSON.parse(raw);
     }
   } catch (err) {
-    console.warn('Failed to parse stored user profile:', err);
+    console.warn('Failed to parse stored user :', err);
   }
-  return { ...mockUser };
+  return null;
 };
 
 /**

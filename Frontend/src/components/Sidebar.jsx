@@ -11,7 +11,7 @@ import {
   AlertTriangle,
   X
 } from 'lucide-react';
-import { mockUser as defaultUser } from '../data/mockUser';
+
 import { getStoredUser } from '../services/userService';
 import { logout } from '../services/authService';
 import './Sidebar.css';
@@ -28,9 +28,9 @@ const BOTTOM_ITEMS = [
   { to: '/settings', label: 'Settings', Icon: Settings, colorClass: 'icon-muted' },
 ];
 
-const Sidebar = ({ user = defaultUser }) => {
+const Sidebar = () => {
   const navigate = useNavigate();
-  const [currentUser, setCurrentUser] = useState(() => getStoredUser() || user);
+  const [currentUser, setCurrentUser] = useState(() => getStoredUser());
   const [showLogoutModal, setShowLogoutModal] = useState(false);
 
   // Sync state when profile is updated in Settings
@@ -107,10 +107,12 @@ const Sidebar = ({ user = defaultUser }) => {
 
         {/* User profile */}
         <div className="sidebar-user">
-          <div className="user-avatar">{currentUser.avatar || 'U'}</div>
+          <div className="user-avatar">
+            {currentUser?.name?.charAt(0).toUpperCase() || 'U'}
+          </div>
           <div className="user-info">
-            <span className="user-name">{currentUser.fullName || currentUser.name}</span>
-            <span className="user-email">{currentUser.email}</span>
+            <span className="user-name">{currentUser?.name || 'Guest'}</span>
+            <span className="user-email">{currentUser?.email || ''}</span>
           </div>
         </div>
       </aside>
