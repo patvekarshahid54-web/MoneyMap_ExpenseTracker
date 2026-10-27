@@ -26,7 +26,8 @@ import {
 import Sidebar from '../components/Sidebar';
 import { getAnalyticsData, normalizeAnalyticsData } from '../services/analyticsService';
 import { mockUser } from '../data/mockUser';
-import { ANALYTICS_DATE_RANGES, mockAnalyticsData } from '../data/mockAnalyticsData';
+import { ANALYTICS_DATE_RANGES } from '../data/mockAnalyticsData';
+import { mockAnalyticsData } from '../data/mockAnalyticsData';
 import { formatCurrency } from '../utils/formatCurrency';
 import './Analytics.css';
 
@@ -59,7 +60,21 @@ const BarChartTooltip = ({ active, payload, label }) => {
 const Analytics = () => {
   const [selectedRange, setSelectedRange] = useState('This Month');
   const [analytics, setAnalytics] = useState(() =>
-    normalizeAnalyticsData(mockAnalyticsData['This Month'], 'This Month')
+    normalizeAnalyticsData({
+      totalIncome: 0,
+      totalSpent: 0,
+      spendingByCategory: [],
+      spendingOverTime: [],
+      incomeVsExpenses: [],
+      highestExpenses: [],
+      periodTitle: 'This Month',
+      subtitle: 'Your spending activity',
+      spentSubtext: '',
+      spentTrend: 'neutral',
+      incomeSubtext: '',
+      savingsSubtext: '',
+      dailySubtext: ''
+    }, 'This Month')
   );
 
   useEffect(() => {
